@@ -93,6 +93,61 @@ Note:
 
     The `SOURCE_WATERMARK()` is a built-in function to get the watermark of the source stream.
 
+### Optional Input Conversion Bypass
+
+`optimize.skip-input-conversion-operator` is a view-local option, defaulting to
+`false`. It is read only from the view's `WITH` clause, not from global settings.
+Leaving it unset or setting it to `false` keeps the original registration path.
+
+When explicitly enabled, `CREATE VIEW ... FROM stream` bypasses
+`InputConversionOperator` if the stream has a known internal `RowData` row type
+and the resolved view schema has identical field names, order, types, and field
+nullability. Both `InternalTypeInfo<RowData>` and the standard Table-to-DataStream
+bridge's `ExternalTypeInfo` with a row type bridged to `RowData` are supported.
+
+The view must contain only physical columns, need no top-level record wrapping
+or projection, and either declare no watermark or use the built-in
+`SOURCE_WATERMARK()`. Other streams and unsupported schemas retain the normal
+registration path; the reason is logged at WARN. Invalid SQL and schemas still
+undergo normal Flink validation.
+
+```sql
+CREATE VIEW fast_view WITH (
+    'expression.watermark' = 'WATERMARK FOR wk AS SOURCE_WATERMARK()',
+    'optimize.skip-input-conversion-operator' = 'true'
+) FROM internal_stream;
+
+-- A view without a watermark declaration can also bypass input conversion.
+CREATE VIEW fast_view_without_watermark WITH (
+    'optimize.skip-input-conversion-operator' = 'true'
+) FROM internal_stream;
+```
+
+The input producer must guarantee non-null records and INSERT-only row kinds.
+Nullable fields are supported. These record-level guarantees are not verified
+by scanning the stream during registration, and violations do not trigger
+per-record fallback.
+
+**Do not enable this option for upsert or retract streams.** The normal
+insert-only input conversion validates RowKind and rejects non-INSERT records.
+Bypassing it also removes that validation: the job may fail downstream or,
+more dangerously, silently treat updates and deletes as inserts. Matching
+RowData types and schemas do not prove that the stream is insert-only.
+
+Bypassing input conversion preserves existing upstream watermarks and record
+timestamps, including when the view declares no watermark. It does not generate
+watermarks. The normal input conversion path can filter watermarks and clear
+record timestamps, so check event-time behavior when adopting this optimization.
+Resolved rowtime attributes are preserved to avoid an extra CAST Calc, and the
+shared upstream transformation's output type is not modified.
+
+**Upgrade compatibility:** explicitly enabling or disabling this optimization
+changes runtime topology. Check checkpoint/savepoint restoration for existing
+jobs before changing it, even though the removed conversion operator is stateless.
+Revalidate the internal Flink API integration, execution plan, and planner-loader
+class loading when upgrading Flink. Fewer chained operators do not necessarily
+mean fewer tasks or higher throughput.
+
 
 ## PRINT FROM
 

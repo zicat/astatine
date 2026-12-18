@@ -26,6 +26,7 @@ import static org.apache.flink.table.catalog.SchemaTranslator.createConsumingRes
 import name.zicat.astatine.streaming.sql.parser.transform.OneTransformFactory;
 import name.zicat.astatine.streaming.sql.parser.transform.TransformContext;
 import name.zicat.astatine.streaming.sql.parser.transform.TwoTransformFactory;
+import name.zicat.astatine.streaming.sql.parser.utils.InternalRowDataViewUtils;
 
 import org.apache.flink.configuration.ConfigOption;
 import org.apache.flink.configuration.ConfigOptions;
@@ -48,6 +49,10 @@ public class PlusSqlTableEnvironment {
   private static final Pattern WATERMARK_PATTERN = Pattern.compile("WATERMARK FOR (.*) AS (.*)");
   public static final ConfigOption<String> OPTION_WATERMARK_EXPRESSION =
       ConfigOptions.key("expression.watermark").stringType().defaultValue(null);
+  public static final ConfigOption<Boolean> OPTION_SKIP_INPUT_CONVERSION_OPERATOR =
+      ConfigOptions.key("optimize.skip-input-conversion-operator")
+          .booleanType()
+          .defaultValue(false);
   public static final ConfigOption<Integer> OPTION_PARALLELISM =
       ConfigOptions.key("parallelism").intType().defaultValue(-1);
   private static final ConfigOption<String> OPTION_PRODUCT_TYPE =
@@ -125,9 +130,15 @@ public class PlusSqlTableEnvironment {
       statementSet.add(tEnv.fromDataStream(stream).insertInto(print));
       return true;
     } else if (operationType == StreamType.CREATE_VIEW) {
+      final boolean skipInputConversion =
+          Configuration.fromMap(streamOperation.nameProperties())
+              .get(OPTION_SKIP_INPUT_CONVERSION_OPERATOR);
       final var watermarkExpression = nameConfig.getString(OPTION_WATERMARK_EXPRESSION);
       if (watermarkExpression == null) {
-        tEnv.createTemporaryView(name, stream);
+        if (!skipInputConversion
+            || !InternalRowDataViewUtils.tryRegister(tEnv, name, stream, null)) {
+          tEnv.createTemporaryView(name, stream);
+        }
         return true;
       }
       final var streamType = stream.getType();
@@ -136,7 +147,11 @@ public class PlusSqlTableEnvironment {
       final var schema = consumeResult.getSchema();
       final var schemaBuilder =
           assignWatermarkExpression(Schema.newBuilder().fromSchema(schema), watermarkExpression);
-      tEnv.createTemporaryView(name, stream, schemaBuilder.build());
+      final var viewSchema = schemaBuilder.build();
+      if (!skipInputConversion
+          || !InternalRowDataViewUtils.tryRegister(tEnv, name, stream, viewSchema)) {
+        tEnv.createTemporaryView(name, stream, viewSchema);
+      }
       return true;
     } else {
       return false;
