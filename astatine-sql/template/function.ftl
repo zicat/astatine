@@ -30,6 +30,8 @@ CREATE TEMPORARY SYSTEM FUNCTION IF NOT EXISTS modular AS 'name.zicat.astatine.f
 
 <#macro udf_basic>
 CREATE TEMPORARY SYSTEM FUNCTION IF NOT EXISTS line_separator AS 'name.zicat.astatine.functions.LineSeparator' LANGUAGE JAVA;
+CREATE TEMPORARY FUNCTION IF NOT EXISTS from_json AS 'name.zicat.astatine.functions.FromJson' LANGUAGE JAVA;
+CREATE TEMPORARY FUNCTION IF NOT EXISTS from_json_table AS 'name.zicat.astatine.functions.FromJsonTable' LANGUAGE JAVA;
 </#macro>
 
 <#macro udf_session_value>
