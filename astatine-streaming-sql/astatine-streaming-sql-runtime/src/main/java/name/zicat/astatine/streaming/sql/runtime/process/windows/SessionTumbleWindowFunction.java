@@ -54,7 +54,8 @@ import static org.apache.flink.table.data.TimestampData.fromEpochMillis;
  *
  * <p>ValueState Struct:
  *
- * <p>[Field Rows, ValueSeries Rows, EventTime, TimeSeries, WindowStartTime]
+ * <p>[Non-key Field Rows, ValueSeries Rows, EventTime, TimeSeries, WindowStartTime]. Key fields are
+ * reconstructed from the current keyed context when emitting output.
  */
 public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, RowData, RowData> {
 
@@ -78,6 +79,8 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
   protected final long disorderMaxToleranceMillis;
   protected final String timeSeriesFieldName;
   protected final RowType valueStateType;
+  private final RowType outputRowType;
+  private transient MultiJoinedRowData output;
   protected transient RowData.FieldGetter[] inputValueFieldGetters;
   protected transient List<BytesAggregationFunction> valueHandles;
   protected transient BytesAggregationFunction timeSeriesHandle;
@@ -91,6 +94,7 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
   protected transient boolean isHeapBackend;
 
   public SessionTumbleWindowFunction(
+      RowType keyType,
       RowData.FieldGetter eventTimeGetter,
       RowType.RowField eventTimeField,
       int[] fieldMapping,
@@ -118,6 +122,9 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
     this.windowStartOffset = eventTimeOffset + 2;
     this.valueStateType =
         createReturnRowType(eventTimeField, fieldTypes, valueFields, timeSeriesFieldName);
+    final var outputFields = new ArrayList<>(keyType.getFields());
+    outputFields.addAll(valueStateType.getFields());
+    this.outputRowType = new RowType(outputFields);
   }
 
   @Override
@@ -136,6 +143,7 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
     this.dropCounter = context.getMetricGroup().counter(LATE_ELEMENTS_DROPPED_METRIC_NAME);
     this.disorderCounter = context.getMetricGroup().counter(DISORDER_COUNTER_METRIC_NAME);
     this.processableRows = new ProcessableRows();
+    this.output = new MultiJoinedRowData();
     this.fieldInProjectRow = new int[fieldTypes.length];
     for (int i = 0; i < fieldTypes.length; i++) {
       this.fieldInProjectRow[i] = i;
@@ -176,7 +184,8 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
     var rowInState = oldRowInState;
     if (rowInState == null) {
       if (eventTime < currentWatermark) {
-        processDisorderData(rowData, eventTimestampData, collector, currentWatermark);
+        processDisorderData(
+            rowData, eventTimestampData, context.getCurrentKey(), collector, currentWatermark);
       } else {
         putAndRegisterSmallestTimer(rowData, eventTime, timeService);
       }
@@ -186,7 +195,8 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
     if (delta >= sessionMillis) {
       putAndRegisterSmallestTimer(rowData, eventTime, timeService);
     } else if (delta < 0) {
-      processDisorderData(rowData, eventTimestampData, collector, currentWatermark);
+      processDisorderData(
+          rowData, eventTimestampData, context.getCurrentKey(), collector, currentWatermark);
     } else {
       // in-order accumulate values and time series directly
       rowInState = accumulateValuesTimeSeries(toUpdatable(rowInState), rowData, eventTimestampData);
@@ -197,7 +207,11 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
   }
 
   private void processDisorderData(
-      RowData rowData, TimestampData timestampData, Collector<RowData> collector, long watermark) {
+      RowData rowData,
+      TimestampData timestampData,
+      RowData key,
+      Collector<RowData> collector,
+      long watermark) {
     final var eventTime = timestampData.getMillisecond();
     disorderCounter.inc();
     var disorderRow = initStateRowData(rowData, eventTime, eventTime);
@@ -208,7 +222,7 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
     } else {
       end = Math.min(watermark, eventTime + sessionMillis);
     }
-    collectIfNeed(disorderRow, end, collector);
+    collectIfNeed(disorderRow, end, key, collector);
   }
 
   @Override
@@ -218,10 +232,11 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
       Collector<RowData> out)
       throws Exception {
 
+    final var key = ctx.getCurrentKey();
     final var oldRowInState = valueState.value();
     var updateRow = toUpdatable(oldRowInState);
     if (updateRow != null && getStartTime(updateRow) + sessionMillis == timestamp) {
-      if (collectIfNeed(updateRow, timestamp, out)) {
+      if (collectIfNeed(updateRow, timestamp, key, out)) {
         updateRow = initStateRowData(updateRow, timestamp, timestamp);
       } else {
         updateRow = null;
@@ -240,7 +255,7 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
           updateRow = initStateRowData(row, eventTime, eventTime);
           windowEnd = eventTime + sessionMillis;
         } else if (windowEnd <= eventTime) {
-          final var notEmpty = collectIfNeed(updateRow, windowEnd, out);
+          final var notEmpty = collectIfNeed(updateRow, windowEnd, key, out);
           if (notEmpty && eventTime < windowEnd + sessionMillis) {
             updateRow = initStateRowData(row, eventTime, windowEnd);
             windowEnd = windowEnd + sessionMillis;
@@ -289,13 +304,13 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
   }
 
   protected boolean collectIfNeed(
-      UpdatableRowData updatableRow, long timestamp, Collector<RowData> out) {
+      UpdatableRowData updatableRow, long timestamp, RowData key, Collector<RowData> out) {
     if (emptyElementInStateRow(updatableRow)) {
       return false;
     }
     updatableRow.setTimestamp(eventTimeOffset, fromEpochMillis(timestamp), 3);
     getValuesTimeSeries(updatableRow);
-    out.collect(updatableRow);
+    out.collect(output.replace(key, updatableRow));
     return true;
   }
 
@@ -326,7 +341,7 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
   protected UpdatableRowData accumulateValuesTimeSeries(
       UpdatableRowData rowInState, RowData rowData, TimestampData eventTime) {
     if (emptyElementInStateRow(rowInState)) {
-      // reset keys by current rowData if value is empty
+      // Retain the first record's non-key fields for the new window.
       final var preEventTime = rowInState.getTimestamp(eventTimeOffset, 3);
       final var startTime = getStartTime(rowInState);
       rowInState = initStateRowData(rowData, preEventTime.getMillisecond(), startTime);
@@ -402,7 +417,7 @@ public class SessionTumbleWindowFunction extends KeyedProcessFunction<RowData, R
   }
 
   public RowType returnRowType() {
-    return valueStateType;
+    return outputRowType;
   }
 
   private static RowType createReturnRowType(

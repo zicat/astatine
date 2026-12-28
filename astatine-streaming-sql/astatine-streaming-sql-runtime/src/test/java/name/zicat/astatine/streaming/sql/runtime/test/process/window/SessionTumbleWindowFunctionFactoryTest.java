@@ -19,6 +19,7 @@
 package name.zicat.astatine.streaming.sql.runtime.test.process.window;
 
 import name.zicat.astatine.streaming.sql.parser.function.FunctionFactory;
+import name.zicat.astatine.streaming.sql.parser.function.RowDataKeyByFieldsSelectorFunctionFactory.RowDataKeySelector;
 import name.zicat.astatine.streaming.sql.parser.test.transform.TransformFactoryTestBase;
 import name.zicat.astatine.streaming.sql.parser.transform.ProcessTransformFactory;
 import name.zicat.astatine.streaming.sql.parser.transform.TransformContext;
@@ -26,7 +27,6 @@ import name.zicat.astatine.streaming.sql.parser.transform.TransformFactory;
 import name.zicat.astatine.streaming.sql.runtime.process.windows.SessionTumbleWindowFunctionFactory;
 import name.zicat.astatine.streaming.sql.runtime.test.utils.TimestampWatermarkGenerator;
 import name.zicat.astatine.streaming.sql.runtime.utils.VLongUtils;
-import org.apache.flink.api.java.functions.KeySelector;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
@@ -47,6 +47,9 @@ import static org.apache.flink.table.data.TimestampData.fromEpochMillis;
 /** SessionTumbleWindowFunctionFactoryTest. */
 @SuppressWarnings("deprecation")
 public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTestBase {
+
+  private static final RowType KEY_TYPE =
+      RowType.of(new LogicalType[] {new VarCharType()}, new String[] {"name"});
 
   @Test
   public void testSupportTypes() throws Exception {
@@ -161,17 +164,13 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
             null);
 
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(KEY_TYPE.getChildren().toArray(new LogicalType[0]), new int[] {0});
     final var source =
         env.fromCollection(Arrays.<RowData>asList(row1, row2, row3, row4, row5, row6))
             .assignTimestampsAndWatermarks(TimestampWatermarkGenerator.create(1))
             .returns(InternalTypeInfo.of(rowType));
-    final var result = factory.transform(context, source.keyBy(keySelect));
+    final var result =
+        factory.transform(context, source.keyBy(keySelect, InternalTypeInfo.of(KEY_TYPE)));
     TransformFactoryTestBase.execAndAssert(
         result,
         data -> {
@@ -291,12 +290,7 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
         GenericRowData.of(StringData.fromString("n1"), 50, fromEpochMillis(ts + 120000), 5L);
 
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(KEY_TYPE.getChildren().toArray(new LogicalType[0]), new int[] {0});
 
     final var source =
         env.fromCollection(Arrays.<RowData>asList(row1, row2, row3, row4, row5))
@@ -309,7 +303,8 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
                             new RowType.RowField("state", new IntType()),
                             new RowType.RowField("ts", new TimestampType(3)),
                             new RowType.RowField("score", new BigIntType())))));
-    final var result = factory.transform(context, source.keyBy(keySelect));
+    final var result =
+        factory.transform(context, source.keyBy(keySelect, InternalTypeInfo.of(KEY_TYPE)));
     TransformFactoryTestBase.execAndAssert(
         result,
         data -> {
@@ -359,12 +354,7 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
         GenericRowData.of(StringData.fromString("n1"), fromEpochMillis(ts + 182000), 2L);
 
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(KEY_TYPE.getChildren().toArray(new LogicalType[0]), new int[] {0});
 
     final var source =
         env.fromCollection(Arrays.<RowData>asList(row1, rowWatermark, row2))
@@ -376,7 +366,8 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
                             new RowType.RowField("name", new VarCharType()),
                             new RowType.RowField("ts", new TimestampType(3)),
                             new RowType.RowField("score", new BigIntType())))));
-    final var result = factory.transform(context, source.keyBy(keySelect));
+    final var result =
+        factory.transform(context, source.keyBy(keySelect, InternalTypeInfo.of(KEY_TYPE)));
     TransformFactoryTestBase.execAndAssert(
         result,
         data -> {
@@ -412,12 +403,7 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
         GenericRowData.of(StringData.fromString("n1"), fromEpochMillis(ts + 122000), 2L);
 
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(KEY_TYPE.getChildren().toArray(new LogicalType[0]), new int[] {0});
 
     final var source =
         env.fromCollection(Arrays.<RowData>asList(row1, row2))
@@ -429,7 +415,8 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
                             new RowType.RowField("name", new VarCharType()),
                             new RowType.RowField("ts", new TimestampType(3)),
                             new RowType.RowField("score", new BigIntType())))));
-    final var result = factory.transform(context, source.keyBy(keySelect));
+    final var result =
+        factory.transform(context, source.keyBy(keySelect, InternalTypeInfo.of(KEY_TYPE)));
     TransformFactoryTestBase.execAndAssert(
         result,
         data -> {
@@ -464,12 +451,7 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
         GenericRowData.of(StringData.fromString("n1"), fromEpochMillis(ts + 62000), 2L);
 
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(KEY_TYPE.getChildren().toArray(new LogicalType[0]), new int[] {0});
 
     final var source =
         env.fromCollection(Arrays.<RowData>asList(row1, row2))
@@ -481,7 +463,8 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
                             new RowType.RowField("name", new VarCharType()),
                             new RowType.RowField("ts", new TimestampType(3)),
                             new RowType.RowField("score", new BigIntType())))));
-    final var result = factory.transform(context, source.keyBy(keySelect));
+    final var result =
+        factory.transform(context, source.keyBy(keySelect, InternalTypeInfo.of(KEY_TYPE)));
     TransformFactoryTestBase.execAndAssert(
         result,
         data -> {
@@ -519,12 +502,7 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
         GenericRowData.of(StringData.fromString("n1"), fromEpochMillis(ts + 120000), 5L);
 
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(KEY_TYPE.getChildren().toArray(new LogicalType[0]), new int[] {0});
 
     final var source =
         env.fromCollection(Arrays.<RowData>asList(row1, row2, row3, row4, row5))
@@ -536,7 +514,8 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
                             new RowType.RowField("name", new VarCharType()),
                             new RowType.RowField("ts", new TimestampType(3)),
                             new RowType.RowField("score", new BigIntType())))));
-    final var result = factory.transform(context, source.keyBy(keySelect));
+    final var result =
+        factory.transform(context, source.keyBy(keySelect, InternalTypeInfo.of(KEY_TYPE)));
     TransformFactoryTestBase.execAndAssert(
         result,
         data -> {
@@ -581,18 +560,12 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
         TransformFactory.findFactory(ProcessTransformFactory.IDENTITY)
             .cast(ProcessTransformFactory.class);
 
-    final var row1 =
-        GenericRowData.of(StringData.fromString("n1"), fromEpochMillis(ts), 1000L, 1L);
+    final var row1 = GenericRowData.of(StringData.fromString("n1"), fromEpochMillis(ts), 1000L, 1L);
     final var row2 =
         GenericRowData.of(StringData.fromString("n1"), fromEpochMillis(ts + 10000), 1001L, 2L);
 
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(KEY_TYPE.getChildren().toArray(new LogicalType[0]), new int[] {0});
 
     final var source =
         env.fromCollection(Arrays.<RowData>asList(row1, row2))
@@ -605,7 +578,8 @@ public class SessionTumbleWindowFunctionFactoryTest extends TransformFactoryTest
                             new RowType.RowField("ts", new TimestampType(3)),
                             new RowType.RowField("series_point", new BigIntType()),
                             new RowType.RowField("score", new BigIntType())))));
-    final var result = factory.transform(context, source.keyBy(keySelect));
+    final var result =
+        factory.transform(context, source.keyBy(keySelect, InternalTypeInfo.of(KEY_TYPE)));
     TransformFactoryTestBase.execAndAssert(
         result,
         data -> {

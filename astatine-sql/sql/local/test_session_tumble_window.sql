@@ -25,7 +25,7 @@ CREATE VIEW view_session_result WITH(
 ) PROCESS WITH(
     'identity' = 'session_tumble_window',
     'parallelism' = '2',
-    'fields' = 'id,f1',
+    'fields' = 'f1',
     'eventtime' = 'ts',
     'values' = 'v1 AS vv1,v2 AS vv2,v3 AS vv3,v4 AS vv4,v5 AS vv5,v6 AS vv6,v7 AS vv7,v8 AS vv8',
     'time-series.name' = 'time_series',

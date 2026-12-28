@@ -30,7 +30,7 @@ CREATE VIEW view_session_result WITH(
 ) PROCESS WITH(
     'identity' = 'session_tumble_window',
     'parallelism' = '2',
-    'fields' = 'id,f1',
+    'fields' = 'f1',
     'eventtime' = 'ts',
     'values' = 'v1 AS vv1,v2 AS vv2,v3 AS vv3,v4 AS vv4,v5 AS vv5,v6 AS vv6,v7 AS vv7,v8 AS vv8',
     'time-series.name' = 'time_series',
@@ -100,7 +100,10 @@ Output:
 Note:
 1. The identity of the operator is `session_tumble_window`.
 2. The param `parallelism` is the parallelism of the operator, it must be a positive integer, default -1 means following previous stream parallelism.
-3. The `fields` is the field names that you want to return in the output, only using first value in one session window.
+3. Key fields are always returned first, in key-schema order, and are not duplicated in the
+   operator's business state. The `fields` option selects additional non-key fields, using the
+   first value in each session window. It defaults to empty; repeated key fields are ignored.
+   The key must be a RowData key with RowType metadata, as produced by `key_by_rowdata`.
 4. The `eventtime` is the field name that points to the event time.
 5. The `values` is the field names that you want to collect in the session window, the return type is `BINARY`, default null.
 6. The `time-series.name` is the name of the time series field, the operator will collect the time series in the session window, the type of this field is `BINARY`.
@@ -125,3 +128,6 @@ Note:
    Empty input emits one row containing an empty array; null input emits no rows.
    
    NOTE: The functions are defined in the template `udf_session_value`.
+
+Removing key fields changes the state schema. Checkpoints/savepoints written with the previous
+state layout are not supported; no old-state migration is provided.

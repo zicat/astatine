@@ -30,7 +30,7 @@ CREATE VIEW view_session_result WITH(
 ) PROCESS WITH(
     'identity' = 'session_tumble_window',
     'parallelism' = '1',
-    'fields' = 'id,f1',
+    'fields' = 'f1',
     'eventtime' = 'ts',
     'values' = 'v1 AS vv1,v2 AS vv2,v3 AS vv3,v4 AS vv4,v5 AS vv5,v6 AS vv6,v7 AS vv7,v8 AS vv8',
     'time-series.name' = 'time_series',
@@ -110,7 +110,9 @@ Output:
 Note:
 1. The identity of the operator is `session_tumble_2_tumble_window`.
 2. The param `parallelism` is the parallelism of the operator, it must be a positive integer, default -1 means following previous stream parallelism.
-3. The `fields` is the fields from `fields` in session_tumble_window.
+3. The `fields` option explicitly selects fields from the upstream `session_tumble_window`
+   output, including its automatically returned key fields. This operator does not automatically
+   append key fields, so the example keeps `id,f1` here while the upstream session uses only `f1`.
 4. The `eventtime` is the field name that points to the event time.
 5. The `values` is the fields from `values` in session_tumble_window, default null.
 6. The `time-series.name` is the fields from `time-series.name` in session_tumble_window.

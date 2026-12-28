@@ -44,7 +44,7 @@ public class SessionTumbleWindowFunctionFactory
   public static final String IDENTITY = "session_tumble_window";
 
   public static final ConfigOption<String> OPTION_FIELDS =
-      ConfigOptions.key("fields").stringType().noDefaultValue();
+      ConfigOptions.key("fields").stringType().defaultValue("");
   public static final ConfigOption<String> OPTION_EVENTTIME =
       ConfigOptions.key("eventtime").stringType().noDefaultValue();
   public static final ConfigOption<String> OPTION_VALUES =
@@ -65,7 +65,23 @@ public class SessionTumbleWindowFunctionFactory
       TransformContext context, KeyedStream<RowData, RowData> keyedStream) {
     final var type = (DataTypeQueryable) keyedStream.getType();
     final var rowType = (RowType) type.getDataType().getLogicalType();
-    final var fieldNameTypes = fieldsNameTypes(rowType, context.get(OPTION_FIELDS));
+    final var keyRowType = Types.toRowType(keyedStream.getKeyType());
+    final var function = createFunction(context, rowType, keyRowType);
+    return keyedStream
+        .process(function)
+        .returns(InternalTypeInfo.of(function.returnRowType()))
+        .name(IDENTITY);
+  }
+
+  SessionTumbleWindowFunction createFunction(
+      TransformContext context, RowType rowType, RowType keyRowType) {
+    final var fields = context.get(OPTION_FIELDS);
+    final var selectedFields =
+        fields.isBlank() ? new Types.FieldNameType[0] : fieldsNameTypes(rowType, fields);
+    final var fieldNameTypes =
+        Arrays.stream(selectedFields)
+            .filter(field -> keyRowType.getFieldIndex(field.getSourceName()) < 0)
+            .toArray(Types.FieldNameType[]::new);
     final var values = context.get(OPTION_VALUES);
     final var valueNameTypes =
         values == null || values.isBlank()
@@ -73,19 +89,15 @@ public class SessionTumbleWindowFunctionFactory
             : fieldsNameTypes(rowType, context.get(OPTION_VALUES));
     final var eventtimeType = fieldsNameTypes(rowType, context.get(OPTION_EVENTTIME))[0];
     final var timeSeriesField = context.get(OPTION_TIME_SERIES_FIELD);
-    final var function =
-        timeSeriesField == null || timeSeriesField.isBlank()
-            ? createFunction(context, eventtimeType, fieldNameTypes, valueNameTypes)
-            : createCustomTimeSeriesFunction(
-                context,
-                eventtimeType,
-                fieldsNameTypes(rowType, timeSeriesField)[0],
-                fieldNameTypes,
-                valueNameTypes);
-    return keyedStream
-        .process(function)
-        .returns(InternalTypeInfo.of(function.returnRowType()))
-        .name(IDENTITY);
+    return timeSeriesField == null || timeSeriesField.isBlank()
+        ? createFunction(context, keyRowType, eventtimeType, fieldNameTypes, valueNameTypes)
+        : createCustomTimeSeriesFunction(
+            context,
+            keyRowType,
+            eventtimeType,
+            fieldsNameTypes(rowType, timeSeriesField)[0],
+            fieldNameTypes,
+            valueNameTypes);
   }
 
   @Override
@@ -106,10 +118,12 @@ public class SessionTumbleWindowFunctionFactory
 
   private SessionTumbleWindowFunction createFunction(
       TransformContext context,
+      RowType keyRowType,
       Types.FieldNameType eventtimeType,
       Types.FieldNameType[] fieldNameTypes,
       Types.FieldNameType[] valueNameTypes) {
     return new SessionTumbleWindowFunction(
+        keyRowType,
         eventtimeType.fieldGetter(),
         eventtimeType.targetRowField(),
         Arrays.stream(fieldNameTypes).mapToInt(Types.FieldNameType::getIndex).toArray(),
@@ -133,11 +147,13 @@ public class SessionTumbleWindowFunctionFactory
 
   private SessionTumbleWindowFunction createCustomTimeSeriesFunction(
       TransformContext context,
+      RowType keyRowType,
       Types.FieldNameType eventtimeType,
       Types.FieldNameType timeSeriesFieldType,
       Types.FieldNameType[] fieldNameTypes,
       Types.FieldNameType[] valueNameTypes) {
     return new CustomTimeSeriesFieldSessionTumbleWindowFunction(
+        keyRowType,
         eventtimeType.fieldGetter(),
         eventtimeType.targetRowField(),
         timeSeriesFieldType.fieldGetter(),

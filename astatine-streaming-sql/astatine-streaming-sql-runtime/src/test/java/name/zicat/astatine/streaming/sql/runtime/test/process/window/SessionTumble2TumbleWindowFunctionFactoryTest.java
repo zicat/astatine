@@ -19,6 +19,7 @@
 package name.zicat.astatine.streaming.sql.runtime.test.process.window;
 
 import name.zicat.astatine.streaming.sql.parser.function.FunctionFactory;
+import name.zicat.astatine.streaming.sql.parser.function.RowDataKeyByFieldsSelectorFunctionFactory.RowDataKeySelector;
 import name.zicat.astatine.streaming.sql.parser.test.transform.TransformFactoryTestBase;
 import name.zicat.astatine.streaming.sql.parser.transform.ProcessTransformFactory;
 import name.zicat.astatine.streaming.sql.parser.transform.TransformContext;
@@ -359,7 +360,13 @@ public class SessionTumble2TumbleWindowFunctionFactoryTest extends TransformFact
             .cast(ProcessTransformFactory.class);
 
     final DataStream<RowData> sessionStream =
-        (DataStream<RowData>) factory.transform(sessionContext, source.keyBy(keySelect));
+        (DataStream<RowData>)
+            factory.transform(
+                sessionContext,
+                source.keyBy(
+                    new RowDataKeySelector(new LogicalType[] {new VarCharType()}, new int[] {0}),
+                    InternalTypeInfo.of(
+                        RowType.of(new LogicalType[] {new VarCharType()}, new String[] {"id"}))));
 
     final var session2TumbleContext = createSessionTumbleContext(sessionDuration, tumbleInterval);
     return (DataStream<RowData>)

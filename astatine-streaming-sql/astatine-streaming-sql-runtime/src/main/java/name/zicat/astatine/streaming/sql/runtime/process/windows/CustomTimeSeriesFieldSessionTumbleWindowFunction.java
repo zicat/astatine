@@ -41,6 +41,7 @@ public class CustomTimeSeriesFieldSessionTumbleWindowFunction extends SessionTum
   private transient RowData.FieldGetter inputTimeSeriesFieldGetter;
 
   public CustomTimeSeriesFieldSessionTumbleWindowFunction(
+      RowType keyType,
       RowData.FieldGetter eventTimeGetter,
       RowType.RowField eventTimeField,
       RowData.FieldGetter timeSeriesGetter,
@@ -54,6 +55,7 @@ public class CustomTimeSeriesFieldSessionTumbleWindowFunction extends SessionTum
       long sessionMillis,
       long disorderMaxToleranceMillis) {
     super(
+        keyType,
         eventTimeGetter,
         eventTimeField,
         fieldMapping,
