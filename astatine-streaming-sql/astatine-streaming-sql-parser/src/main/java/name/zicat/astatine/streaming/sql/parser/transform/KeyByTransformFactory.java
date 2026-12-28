@@ -37,8 +37,8 @@ public class KeyByTransformFactory extends OneTransformFactory {
 
   @Override
   public DataStream<?> transform(TransformContext context, DataStream<?> stream) {
-    final String id = context.get(OPTION_FUNCTION_IDENTITY);
-    if (id == null) {
+    final var idOption = context.getOptional(OPTION_FUNCTION_IDENTITY);
+    if (idOption.isEmpty()) {
       context =
           context.withConfig(
               ConfigBuilder.newBuilder(context.config)
