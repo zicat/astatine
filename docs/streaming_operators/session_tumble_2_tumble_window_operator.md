@@ -62,15 +62,15 @@ SELECT a.id,a.f1,ts
       ,t8.collect_result AS vv8_list
       ,t9.collect_result AS time_series_list
 FROM view_session_result AS a
-LEFT JOIN LATERAL TABLE(session_int_collect(vvv1)) AS t1 ON TRUE
-LEFT JOIN LATERAL TABLE(session_string_collect(vvv2)) AS t2 ON TRUE
-LEFT JOIN LATERAL TABLE(session_long_collect(vvv3)) AS t3 ON TRUE
-LEFT JOIN LATERAL TABLE(session_float_collect(vvv4)) AS t4 ON TRUE
-LEFT JOIN LATERAL TABLE(session_double_collect(vvv5)) AS t5 ON TRUE
-LEFT JOIN LATERAL TABLE(session_bool_collect(vvv6)) AS t6 ON TRUE
-LEFT JOIN LATERAL TABLE(session_byte_collect(vvv7)) AS t7 ON TRUE
-LEFT JOIN LATERAL TABLE(session_short_collect(vvv8)) AS t8 ON TRUE
-LEFT JOIN LATERAL TABLE(session_long_collect(time_series)) AS t9 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('INT', vvv1)) AS t1 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('STRING', vvv2)) AS t2 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('BIGINT', vvv3)) AS t3 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('FLOAT', vvv4)) AS t4 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('DOUBLE', vvv5)) AS t5 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('BOOLEAN', vvv6)) AS t6 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('TINYINT', vvv7)) AS t7 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('SMALLINT', vvv8)) AS t8 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('BIGINT', time_series)) AS t9 ON TRUE
 WHERE a.id = 's1';
 
 PRINT FROM aa;

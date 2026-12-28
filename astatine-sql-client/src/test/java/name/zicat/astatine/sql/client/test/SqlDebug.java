@@ -40,7 +40,7 @@ public class SqlDebug {
             Objects.requireNonNull(
                 Thread.currentThread()
                     .getContextClassLoader()
-                    .getResourceAsStream("test_first_job.sql")));
+                    .getResourceAsStream("test_session_tumble_2_tumble_window.sql")));
     createStatementSet(
             new PlusSqlRegisterFactory(
                 StreamExecutionEnvironment.getExecutionEnvironment().setParallelism(1)),

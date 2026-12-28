@@ -51,15 +51,15 @@ SELECT a.id,a.f1,a.ts
       ,t8.collect_result AS vv8_list 
       ,t9.collect_result AS time_series_list
 FROM view_session_result AS a
-LEFT JOIN LATERAL TABLE(session_int_collect(vv1)) AS t1 ON TRUE
-LEFT JOIN LATERAL TABLE(session_string_collect(vv2)) AS t2 ON TRUE
-LEFT JOIN LATERAL TABLE(session_long_collect(vv3)) AS t3 ON TRUE
-LEFT JOIN LATERAL TABLE(session_float_collect(vv4)) AS t4 ON TRUE
-LEFT JOIN LATERAL TABLE(session_double_collect(vv5)) AS t5 ON TRUE
-LEFT JOIN LATERAL TABLE(session_bool_collect(vv6)) AS t6 ON TRUE
-LEFT JOIN LATERAL TABLE(session_byte_collect(vv7)) AS t7 ON TRUE
-LEFT JOIN LATERAL TABLE(session_short_collect(vv8)) AS t8 ON TRUE
-LEFT JOIN LATERAL TABLE(session_long_collect(time_series)) AS t9 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('INT', vv1)) AS t1 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('STRING', vv2)) AS t2 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('BIGINT', vv3)) AS t3 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('FLOAT', vv4)) AS t4 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('DOUBLE', vv5)) AS t5 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('BOOLEAN', vv6)) AS t6 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('TINYINT', vv7)) AS t7 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('SMALLINT', vv8)) AS t8 ON TRUE
+LEFT JOIN LATERAL TABLE(session_value_collect('BIGINT', time_series)) AS t9 ON TRUE
 WHERE a.id = 's1';
 
 PRINT FROM aa;
@@ -109,15 +109,19 @@ Note:
 
    The start of window is the eventtime of first value. The session is deleted if no records in session.
 9. The `disorder.max-tolerance.duration` is the max tolerance duration to make the delay record as a series that only contains itself, if the record is over this duration, the record is dropped.
-10. The support types of values and the functions to collect them are:
-   - `INT`/`DATE`/`TIME_WITHOUT_TIME_ZONE`/`INTERVAL_YEAR_MONTH`/`INTERVAL_DAY_TIME` -> `session_int_collect`
-   - `STRING`/`VARCHAR`/`CHAR` -> `session_string_collect`
-   - `LONG` -> `session_long_collect`
-   - `FLOAT` -> `session_float_collect`
-   - `DOUBLE` -> `session_double_collect`
-   - `BOOLEAN` -> `session_bool_collect`
-   - `TINYINT` -> `session_byte_collect`
-   - `SMALLINT` -> `session_short_collect`
-   - `BINARY`/`BYTES`/`VARBINARY` -> `session_binary_collect`
+10. Decode values using `session_value_collect(element_type, value_series)`. The first argument
+    must be a non-null string literal; the result is `ROW<collect_result ARRAY<element_type>>`.
+    Choose the element type according to the encoded values:
+   - `INT`/`DATE`/`TIME_WITHOUT_TIME_ZONE`/`INTERVAL_YEAR_MONTH`/`INTERVAL_DAY_TIME` -> `'INT'`
+   - `STRING`/`VARCHAR`/`CHAR` -> `'STRING'`
+   - `BIGINT` -> `'BIGINT'`
+   - `FLOAT` -> `'FLOAT'`
+   - `DOUBLE` -> `'DOUBLE'`
+   - `BOOLEAN` -> `'BOOLEAN'`
+   - `TINYINT` -> `'TINYINT'`
+   - `SMALLINT` -> `'SMALLINT'`
+   - `BINARY`/`BYTES`/`VARBINARY` -> `'BYTES'`
+
+   Empty input emits one row containing an empty array; null input emits no rows.
    
    NOTE: The functions are defined in the template `udf_session_value`.
