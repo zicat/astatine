@@ -48,7 +48,7 @@ public class SessionTumble2TumbleWindowFunctionFactory
 
   public static final String IDENTITY = "session_tumble_2_tumble_window";
   public static final ConfigOption<String> OPTION_FIELDS =
-      ConfigOptions.key("fields").stringType().noDefaultValue();
+      ConfigOptions.key("fields").stringType().defaultValue("");
   public static final ConfigOption<String> OPTION_VALUES =
       ConfigOptions.key("values").stringType().defaultValue(null);
   public static final ConfigOption<String> OPTION_TIME_SERIES_NAME =
@@ -70,7 +70,26 @@ public class SessionTumble2TumbleWindowFunctionFactory
     final var type = (DataTypeQueryable) keyedStream.getType();
     final var rowType = (RowType) type.getDataType().getLogicalType();
 
-    final var fieldNameTypes = fieldsNameTypes(rowType, context.get(OPTION_FIELDS));
+    final var function =
+        createFunction(context, rowType, Types.toRowType(keyedStream.getKeyType()));
+    return keyedStream
+        .process(function)
+        .returns(InternalTypeInfo.of(function.returnRowType()))
+        .assignTimestampsAndWatermarks(
+            new SessionTumble2TumbleWindowWatermarkStrategy(
+                context.get(OPTION_SESSION_DURATION).toMillis()))
+        .name(IDENTITY);
+  }
+
+  SessionTumble2TumbleWindowFunction createFunction(
+      TransformContext context, RowType rowType, RowType keyRowType) {
+    final var fields = context.get(OPTION_FIELDS);
+    final var selectedFields =
+        fields.isBlank() ? new Types.FieldNameType[0] : fieldsNameTypes(rowType, fields);
+    final var fieldNameTypes =
+        Arrays.stream(selectedFields)
+            .filter(field -> keyRowType.getFieldIndex(field.getSourceName()) < 0)
+            .toArray(Types.FieldNameType[]::new);
     final var values = context.get(OPTION_VALUES);
     final var valueNameTypes =
         values == null || values.isBlank()
@@ -93,32 +112,25 @@ public class SessionTumble2TumbleWindowFunctionFactory
                             .getTypeRoot())
                 .toList();
 
-    final var function =
-        new SessionTumble2TumbleWindowFunction(
-            eventtimeType.fieldGetter(),
-            eventtimeType.targetRowField(),
-            Arrays.stream(fieldNameTypes).mapToInt(Types.FieldNameType::getIndex).toArray(),
-            Arrays.stream(fieldNameTypes)
-                .map(Types.FieldNameType::targetNullableRowField)
-                .toList()
-                .toArray(new RowType.RowField[] {}),
-            Arrays.stream(valueNameTypes).mapToInt(Types.FieldNameType::getIndex).toArray(),
-            Arrays.stream(valueNameTypes)
-                .map(Types.FieldNameType::targetNullableRowField)
-                .toList()
-                .toArray(new RowType.RowField[] {}),
-            valueOriginTypes,
-            timeSeriesType.getIndex(),
-            timeSeriesType.targetRowField(),
-            tumbleIntervalMs,
-            sessionDurationMs);
-    return keyedStream
-        .process(function)
-        .returns(InternalTypeInfo.of(function.returnRowType()))
-        .assignTimestampsAndWatermarks(
-            new SessionTumble2TumbleWindowWatermarkStrategy(
-                context.get(OPTION_SESSION_DURATION).toMillis()))
-        .name(IDENTITY);
+    return new SessionTumble2TumbleWindowFunction(
+        keyRowType,
+        eventtimeType.fieldGetter(),
+        eventtimeType.targetRowField(),
+        Arrays.stream(fieldNameTypes).mapToInt(Types.FieldNameType::getIndex).toArray(),
+        Arrays.stream(fieldNameTypes)
+            .map(Types.FieldNameType::targetNullableRowField)
+            .toList()
+            .toArray(new RowType.RowField[] {}),
+        Arrays.stream(valueNameTypes).mapToInt(Types.FieldNameType::getIndex).toArray(),
+        Arrays.stream(valueNameTypes)
+            .map(Types.FieldNameType::targetNullableRowField)
+            .toList()
+            .toArray(new RowType.RowField[] {}),
+        valueOriginTypes,
+        timeSeriesType.getIndex(),
+        timeSeriesType.targetRowField(),
+        tumbleIntervalMs,
+        sessionDurationMs);
   }
 
   @Override

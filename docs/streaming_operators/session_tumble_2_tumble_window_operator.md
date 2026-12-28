@@ -41,7 +41,7 @@ CREATE VIEW view_session_result WITH(
 ) PROCESS WITH(
    'identity' = 'session_tumble_2_tumble_window',
    'parallelism' = '1',
-   'fields' = 'id,f1',
+   'fields' = 'f1',
    'eventtime' = 'ts',
    'values' = 'vv1 AS vvv1,vv2 AS vvv2,vv3 AS vvv3,vv4 AS vvv4,vv5 AS vvv5,vv6 AS vvv6,vv7 AS vvv7,vv8 AS vvv8',
    'values.origin-type' = 'INT,STRING,BIGINT,FLOAT,DOUBLE,BOOLEAN,TINYINT,SMALLINT',
@@ -110,9 +110,11 @@ Output:
 Note:
 1. The identity of the operator is `session_tumble_2_tumble_window`.
 2. The param `parallelism` is the parallelism of the operator, it must be a positive integer, default -1 means following previous stream parallelism.
-3. The `fields` option explicitly selects fields from the upstream `session_tumble_window`
-   output, including its automatically returned key fields. This operator does not automatically
-   append key fields, so the example keeps `id,f1` here while the upstream session uses only `f1`.
+3. Key fields are always returned first, in key-schema order, and are not duplicated in the
+   operator's business state. The `fields` option selects additional non-key fields from the
+   upstream session output, using the first value in each tumble window. It defaults to empty;
+   repeated key fields are ignored. The key must be a RowData key with RowType metadata,
+   as produced by `key_by_rowdata`.
 4. The `eventtime` is the field name that points to the event time.
 5. The `values` is the fields from `values` in session_tumble_window, default null.
 6. The `time-series.name` is the fields from `time-series.name` in session_tumble_window.
@@ -123,3 +125,6 @@ Note:
     so you must specify the origin type of the values. 
     
 9. The `tumble.interval` is the interval of the tumble window, it must be a valid time unit like `1min`, `1h`, etc.
+
+Removing key fields changes the state schema. Checkpoints/savepoints written with the previous
+state layout are not supported; no old-state migration is provided.

@@ -112,12 +112,7 @@ public class SessionTumble2TumbleWindowFunctionFactoryTest extends TransformFact
         SessionTumble2TumbleWindowFunctionFactory.OPTION_TUMBLE_INTERVAL, Duration.ofSeconds(2));
     final var context = createContext(configuration);
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(new LogicalType[] {new VarCharType()}, new int[] {0});
 
     final var longHandler = new Long2BytesAggregationFunction();
     final List<RowData> rows = new ArrayList<>();
@@ -158,7 +153,13 @@ public class SessionTumble2TumbleWindowFunctionFactoryTest extends TransformFact
             .cast(ProcessTransformFactory.class);
 
     final DataStream<RowData> sessionStream =
-        (DataStream<RowData>) factory.transform(context, source.keyBy(keySelect));
+        (DataStream<RowData>)
+            factory.transform(
+                context,
+                source.keyBy(
+                    keySelect,
+                    InternalTypeInfo.of(
+                        RowType.of(new LogicalType[] {new VarCharType()}, new String[] {"id"}))));
     // 13:09:21.999,13:09:25.999,13:09:31.999,13:09:35.999
     final var expectedEventTimeIterator =
         serializableIterator(
@@ -335,12 +336,7 @@ public class SessionTumble2TumbleWindowFunctionFactoryTest extends TransformFact
     }
 
     final var keySelect =
-        new KeySelector<RowData, StringData>() {
-          @Override
-          public StringData getKey(RowData rowData) {
-            return rowData.getString(0);
-          }
-        };
+        new RowDataKeySelector(new LogicalType[] {new VarCharType()}, new int[] {0});
 
     final var source =
         env.fromCollection(rows)
@@ -370,7 +366,12 @@ public class SessionTumble2TumbleWindowFunctionFactoryTest extends TransformFact
 
     final var session2TumbleContext = createSessionTumbleContext(sessionDuration, tumbleInterval);
     return (DataStream<RowData>)
-        factory.transform(session2TumbleContext, sessionStream.keyBy(keySelect));
+        factory.transform(
+            session2TumbleContext,
+            sessionStream.keyBy(
+                keySelect,
+                InternalTypeInfo.of(
+                    RowType.of(new LogicalType[] {new VarCharType()}, new String[] {"id"}))));
   }
 
   /**

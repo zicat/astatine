@@ -58,11 +58,14 @@ public class SessionTumble2TumbleWindowFunction
   private final int[] fieldMappingInState;
   private final Long2BytesAggregationFunction timeSeriesHandle;
   private final long sessionDurationMs;
+  private final RowType stateRowType;
 
   protected transient MapState<Long, RowData> windowState;
   protected transient Counter dropCounter;
+  private transient MultiJoinedRowData output;
 
   public SessionTumble2TumbleWindowFunction(
+      RowType keyType,
       RowData.FieldGetter eventTimeGetter,
       RowType.RowField eventTimeField,
       int[] fieldMapping,
@@ -91,8 +94,11 @@ public class SessionTumble2TumbleWindowFunction
     for (var valueRootLogicType : valueOriginTypes) {
       this.valueHandles.add(BytesAggregationFunction.createAggregationFunction(valueRootLogicType));
     }
-    this.returnRowType =
-        createReturnRowType(eventTimeField, fieldTypes, valueFields, timeSeriesField);
+    this.stateRowType =
+        createStateRowType(eventTimeField, fieldTypes, valueFields, timeSeriesField);
+    final var outputFields = new ArrayList<>(keyType.getFields());
+    outputFields.addAll(stateRowType.getFields());
+    this.returnRowType = new RowType(outputFields);
   }
 
   @Override
@@ -100,8 +106,9 @@ public class SessionTumble2TumbleWindowFunction
     final var context = getRuntimeContext();
     this.windowState =
         context.getMapState(
-            new MapStateDescriptor<>("inputState", Types.LONG, InternalTypeInfo.of(returnRowType)));
+            new MapStateDescriptor<>("inputState", Types.LONG, InternalTypeInfo.of(stateRowType)));
     this.dropCounter = context.getMetricGroup().counter(LATE_ELEMENTS_DROPPED_METRIC_NAME);
+    output = new MultiJoinedRowData();
   }
 
   @Override
@@ -161,13 +168,10 @@ public class SessionTumble2TumbleWindowFunction
         final var timeSeriesRow = new GenericRowData(1);
         final var newEventTimeRow = new GenericRowData(1);
         newEventTimeRow.setField(0, fromEpochMillis(recordWindowStart + tumbleIntervalMs - 1));
+        final var fieldRow =
+            ProjectedRowData.from(fieldMappingInState).replaceRow(projectedRowData);
         windowValueState =
-            new MultiJoinedRowData()
-                .replace(
-                    ProjectedRowData.from(fieldMappingInState).replaceRow(projectedRowData),
-                    newEventTimeRow,
-                    newValueRow,
-                    timeSeriesRow);
+            new MultiJoinedRowData().replace(fieldRow, newEventTimeRow, newValueRow, timeSeriesRow);
         ctx.timerService().registerEventTimeTimer(recordTrigger);
       }
       final var newValueRow = toUpdatable(windowValueState);
@@ -209,11 +213,11 @@ public class SessionTumble2TumbleWindowFunction
     }
     final var timeSeriesAccValue = updatableRow.getBinary(timeSeriesOffset);
     updatableRow.setField(timeSeriesOffset, timeSeriesHandle.output(timeSeriesAccValue));
-    out.collect(updatableRow);
+    out.collect(output.replace(ctx.getCurrentKey(), updatableRow));
   }
 
   /**
-   * Create the return row type for the session tumble to tumble window function.
+   * Create the state row type, excluding key fields.
    *
    * @param eventTimeField eventTimeField
    * @param fieldTypes fieldTypes
@@ -221,7 +225,7 @@ public class SessionTumble2TumbleWindowFunction
    * @param timeSeriesField timeSeriesField
    * @return RowType
    */
-  private static RowType createReturnRowType(
+  private static RowType createStateRowType(
       RowType.RowField eventTimeField,
       RowType.RowField[] fieldTypes,
       RowType.RowField[] valueFields,

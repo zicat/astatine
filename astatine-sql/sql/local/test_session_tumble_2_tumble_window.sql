@@ -36,7 +36,7 @@ CREATE VIEW view_session_result WITH(
 ) PROCESS WITH(
    'identity' = 'session_tumble_2_tumble_window',
    'parallelism' = '1',
-   'fields' = 'id,f1',
+   'fields' = 'f1',
    'eventtime' = 'ts',
    'values' = 'vv1 AS vvv1,vv2 AS vvv2,vv3 AS vvv3,vv4 AS vvv4,vv5 AS vvv5,vv6 AS vvv6,vv7 AS vvv7,vv8 AS vvv8',
    'values.origin-type' = 'INT,STRING,BIGINT,FLOAT,DOUBLE,BOOLEAN,TINYINT,SMALLINT',
