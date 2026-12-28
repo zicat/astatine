@@ -18,10 +18,8 @@
 
 package name.zicat.astatine.format.protobuf.parser;
 
-import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.Descriptors;
 import java.io.IOException;
-import org.apache.flink.table.data.StringData;
 import org.apache.flink.table.types.logical.LogicalType;
 
 /** StringPBValueReader. */
@@ -33,7 +31,7 @@ public class StringPBValueReader extends AbstractTypedPBValueReader {
     }
 
     @Override
-    public Object read(CodedInputStream stream) throws IOException {
-        return StringData.fromBytes(stream.readByteArray());
+    public Object read(AstatineArrayDecoder stream) throws IOException {
+        return stream.readStringData();
     }
 }

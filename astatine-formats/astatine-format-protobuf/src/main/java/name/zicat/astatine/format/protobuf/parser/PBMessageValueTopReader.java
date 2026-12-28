@@ -18,7 +18,6 @@
 
 package name.zicat.astatine.format.protobuf.parser;
 
-import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.Descriptors;
 import java.io.IOException;
 import org.apache.flink.table.data.GenericRowData;
@@ -33,7 +32,7 @@ public class PBMessageValueTopReader extends PBMessageValueReader {
     }
 
     @Override
-    public Object read(CodedInputStream stream) throws IOException {
+    public Object read(AstatineArrayDecoder stream) throws IOException {
         final var row = new GenericRowData(fieldCount);
         applyDispatcher(fieldDispatcher, stream, row);
         for (int i = 0; i < fieldCount; i++) {

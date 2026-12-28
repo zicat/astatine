@@ -18,7 +18,6 @@
 
 package name.zicat.astatine.format.protobuf.parser;
 
-import com.google.protobuf.CodedInputStream;
 import java.io.IOException;
 
 /** PBValueReader. */
@@ -31,5 +30,5 @@ public interface PBValueReader {
      * @return value
      * @throws IOException IOException
      */
-    Object read(CodedInputStream stream) throws IOException;
+    Object read(AstatineArrayDecoder stream) throws IOException;
 }

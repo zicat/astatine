@@ -18,7 +18,6 @@
 
 package name.zicat.astatine.format.protobuf.parser;
 
-import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.Descriptors;
 import java.io.IOException;
 import org.apache.flink.table.data.ArrayData;
@@ -43,7 +42,7 @@ public class PBMapFieldSetter implements PBFieldSetter {
     }
 
     @Override
-    public void set(CodedInputStream stream, GenericRowData rowData, int rowIndex)
+    public void set(AstatineArrayDecoder stream, GenericRowData rowData, int rowIndex)
             throws IOException {
         final GenericMapData2 entry = (GenericMapData2) reader.read(stream);
         final GenericMapData2 current = currentMap(rowData, rowIndex);

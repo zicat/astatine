@@ -18,7 +18,6 @@
 
 package name.zicat.astatine.format.protobuf.parser;
 
-import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.Descriptors;
 import java.io.IOException;
 import org.apache.flink.table.data.GenericRowData;
@@ -37,7 +36,7 @@ public class PBRowFieldSetter implements PBFieldSetter {
     }
 
     @Override
-    public void set(CodedInputStream stream, GenericRowData rowData, int rowIndex)
+    public void set(AstatineArrayDecoder stream, GenericRowData rowData, int rowIndex)
             throws IOException {
         rowData.setField(rowIndex, valueReader.read(stream));
     }

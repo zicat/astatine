@@ -18,7 +18,6 @@
 
 package name.zicat.astatine.format.protobuf.parser;
 
-import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.WireFormat;
 import java.io.IOException;
@@ -44,7 +43,7 @@ public class PBRepeatedFieldSetter implements PBFieldSetter {
     }
 
     @Override
-    public void set(CodedInputStream stream, GenericRowData rowData, int rowIndex)
+    public void set(AstatineArrayDecoder stream, GenericRowData rowData, int rowIndex)
             throws IOException {
         final GenericArrayData2 values = currentValues(rowData, rowIndex);
         final int wireType = WireFormat.getTagWireType(stream.getLastTag());

@@ -18,12 +18,12 @@
 
 package name.zicat.astatine.format.protobuf;
 
-import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.Descriptors;
 import java.io.IOException;
 
 import name.zicat.astatine.format.protobuf.parser.PBFactory;
 import name.zicat.astatine.format.protobuf.parser.PBValueReader;
+import name.zicat.astatine.format.protobuf.parser.AstatineArrayDecoder;
 import org.apache.flink.api.common.serialization.DeserializationSchema;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.table.data.RowData;
@@ -61,7 +61,7 @@ public class ProtobufRowDataDeserializationSchemaV2 implements DeserializationSc
   @Override
   public RowData deserialize(byte[] message) throws IOException {
     try {
-      final var stream = CodedInputStream.newInstance(message);
+      final var stream = new AstatineArrayDecoder(message);
       return (RowData) valueReader.read(stream);
     } catch (Exception e) {
       if (ignoreParseErrors) {

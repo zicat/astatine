@@ -18,7 +18,6 @@
 
 package name.zicat.astatine.format.protobuf.parser;
 
-import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.Descriptors;
 import java.io.IOException;
 import java.util.HashMap;
@@ -43,7 +42,7 @@ public class EnumPBValueReader extends AbstractTypedPBValueReader {
     }
 
     @Override
-    public Object read(CodedInputStream stream) throws IOException {
+    public Object read(AstatineArrayDecoder stream) throws IOException {
         final int enumValue = stream.readEnum();
         if (typeRoot == LogicalTypeRoot.VARCHAR) {
             final var value = valueMapping.get(enumValue);

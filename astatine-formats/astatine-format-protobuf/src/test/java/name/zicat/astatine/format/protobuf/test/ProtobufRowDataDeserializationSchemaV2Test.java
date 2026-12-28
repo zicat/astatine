@@ -25,6 +25,7 @@ import name.zicat.astatine.format.protobuf.ProtobufRowDataDeserializationSchemaV
 import name.zicat.astatine.formats.protobuf.Test.NameScoreTs;
 import org.apache.flink.api.common.typeinfo.Types;
 import org.apache.flink.table.data.RowData;
+import org.apache.flink.table.data.binary.BinaryStringData;
 import org.apache.flink.table.types.logical.BigIntType;
 import org.apache.flink.table.types.logical.IntType;
 import org.apache.flink.table.types.logical.RowType;
@@ -61,6 +62,23 @@ public class ProtobufRowDataDeserializationSchemaV2Test {
         Assert.assertEquals("zicat", rowData.getString(0).toString());
         Assert.assertEquals(0, rowData.getInt(1));
         Assert.assertEquals(0L, rowData.getLong(2));
+    }
+
+    @Test
+    public void testStringSharesInputAndRowsRemainIndependent() throws Exception {
+        final var schema = createSchema(false);
+        final byte[] firstBytes =
+                NameScoreTs.newBuilder().setName("first").setScore(-1).build().toByteArray();
+        final var first = schema.deserialize(firstBytes);
+        final var firstName = (BinaryStringData) first.getString(0);
+        Assert.assertSame(firstBytes, firstName.getSegments()[0].getArray());
+        final var second =
+                schema.deserialize(NameScoreTs.newBuilder().setName("second").build().toByteArray());
+        Assert.assertEquals("second", second.getString(0).toString());
+        Assert.assertEquals(0, second.getInt(1));
+        Assert.assertEquals("first", first.getString(0).toString());
+        Assert.assertEquals(-1, first.getInt(1));
+        Assert.assertNotSame(first, second);
     }
 
     @Test

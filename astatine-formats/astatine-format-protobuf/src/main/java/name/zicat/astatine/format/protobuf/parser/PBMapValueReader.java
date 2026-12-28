@@ -18,7 +18,6 @@
 
 package name.zicat.astatine.format.protobuf.parser;
 
-import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.WireFormat;
 import java.io.IOException;
@@ -60,7 +59,7 @@ public class PBMapValueReader extends AbstractTypedPBValueReader {
     }
 
     @Override
-    public Object read(CodedInputStream stream) throws IOException {
+    public Object read(AstatineArrayDecoder stream) throws IOException {
         final int length = stream.readRawVarint32();
         final int oldLimit = stream.pushLimit(length);
         Object key = null;
