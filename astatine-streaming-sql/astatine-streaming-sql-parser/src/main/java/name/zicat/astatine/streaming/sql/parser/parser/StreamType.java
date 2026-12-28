@@ -29,6 +29,8 @@ public enum StreamType {
 
   PRINT_FROM("PRINT FROM"),
 
+  BLACKHOLE_FROM("BLACKHOLE FROM"),
+
   CREATE_VIEW("CREATE VIEW");
 
   private final String type;
@@ -52,6 +54,8 @@ public enum StreamType {
       return StreamType.parse(statement.CREATE(), statement.STREAM());
     } else if (statement.PRINT() != null && statement.FROM() != null) {
       return StreamType.parse(statement.PRINT(), statement.FROM());
+    } else if (statement.BLACKHOLE() != null && statement.FROM() != null) {
+      return StreamType.parse(statement.BLACKHOLE(), statement.FROM());
     } else if (statement.CREATE() != null && statement.VIEW() != null) {
       return StreamType.parse(statement.CREATE(), statement.VIEW());
     } else {

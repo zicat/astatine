@@ -50,6 +50,59 @@ public class PlusSqlTableEnvironmentTest {
     }
 
     @Test
+    public void testBlackholeFromPlan() throws Exception {
+        final var execEnv = StreamExecutionEnvironment.getExecutionEnvironment();
+        final var plusTableEnv = create(execEnv);
+        final var source = execEnv.fromElements(Row.of("aaaa", 1), Row.of("bbbb", 2));
+        plusTableEnv.streamCache().put("test_s1", source);
+        final var tableEnv = plusTableEnv.streamTableEnvironment();
+        tableEnv.createTemporaryView("test_t1", source);
+        final var statement = tableEnv.createStatementSet();
+
+        Assert.assertTrue(plusTableEnv.executeSql(statement, "BLACKHOLE FROM test_s1"));
+        Assert.assertTrue(
+                plusTableEnv.executeSql(
+                        statement,
+                        """
+                        blackhole from test_t1
+                        MAP WITH ('identity' = 'row_2_name_score')
+                        """));
+        Assert.assertFalse(statement.explain().isEmpty());
+    }
+
+    @Test
+    public void testBlackholeFromCachedStream() throws Exception {
+        final var execEnv = StreamExecutionEnvironment.getExecutionEnvironment();
+        final var plusTableEnv = create(execEnv);
+        plusTableEnv
+                .streamCache()
+                .put("test_s1", execEnv.fromElements(Row.of("aaaa", 1), Row.of("bbbb", 2)));
+        final var statement = plusTableEnv.streamTableEnvironment().createStatementSet();
+
+        Assert.assertTrue(plusTableEnv.executeSql(statement, "BLACKHOLE FROM test_s1"));
+        statement.execute().await();
+    }
+
+    @Test
+    public void testBlackholeFromTableWithOperators() throws Exception {
+        final var execEnv = StreamExecutionEnvironment.getExecutionEnvironment();
+        final var plusTableEnv = create(execEnv);
+        final var tableEnv = plusTableEnv.streamTableEnvironment();
+        tableEnv.createTemporaryView(
+                "test_t1", execEnv.fromElements(Row.of("aaaa", 1), Row.of("bbbb", 2)));
+        final var statement = tableEnv.createStatementSet();
+
+        Assert.assertTrue(
+                plusTableEnv.executeSql(
+                        statement,
+                        """
+                        blackhole from test_t1
+                        MAP WITH ('identity' = 'row_2_name_score')
+                        """));
+        statement.execute().await();
+    }
+
+    @Test
     public void testUnSupportedOperator() {
         final var execEnv = StreamExecutionEnvironment.getExecutionEnvironment();
         final var plusTableEnv = create(execEnv);

@@ -44,6 +44,7 @@ statement
     : CREATE STREAM multipartIdentifier nameIdentifierKeyValues FROM multipartIdentifier sourceIdentifierKeyValues operators
     | CREATE VIEW multipartIdentifier nameIdentifierKeyValues FROM multipartIdentifier sourceIdentifierKeyValues operators
     | PRINT FROM multipartIdentifier operators
+    | BLACKHOLE FROM multipartIdentifier operators
     ;
 
 nameIdentifierKeyValues
@@ -169,7 +170,7 @@ fieldList
 nonReserved
     : ADD | ALTER | AS | ASC | BRANCH | BY | COMPACT | STREAM | INSERT | INTO | VIEW | FROM | CLEAN | CREATE | DAYS | DESC | DROP | EXISTS | FIELD | FIRST | HOURS | IF | LAST | NOT | NULLS | OF | OR | ORDERED | PARTITION | TABLE | WRITE
     | DISTRIBUTED | LOCALLY | MINUTES | MONTHS | UNORDERED | REPLACE | RETAIN | VERSION | WITH | IDENTIFIER_KW | FIELDS | SET | SNAPSHOT | SNAPSHOTS
-    | TAG | TRUE | FALSE
+    | TAG | TRUE | FALSE | BLACKHOLE
     | MAP | FILTER
     ;
 
@@ -186,6 +187,7 @@ INSERT: 'INSERT';
 INTO: 'INTO';
 VIEW: 'VIEW';
 PRINT: 'PRINT';
+BLACKHOLE: 'BLACKHOLE';
 FROM: 'FROM';
 CLEAN: 'CLEAN';
 DAYS: 'DAYS';

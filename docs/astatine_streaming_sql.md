@@ -6,7 +6,8 @@ This page lists all the supported statements supported in Astatine Streaming SQL
 
 - CREATE STREAM identity FROM identity2 transforms
 - CREATE VIEW identity FROM identity2 transforms
-- PRINT FROM identity
+- [PRINT FROM identity transforms](#print-from)
+- [BLACKHOLE FROM identity transforms](#blackhole-from)
 
 ## CREATE STREAM FROM
 
@@ -63,6 +64,7 @@ Note:
     CREATE STREAM stream_source FROM source WITH (
         'product.type' = 'RowData'
     );
+    ```
 
 ## CREATE VIEW FROM
 
@@ -151,7 +153,9 @@ mean fewer tasks or higher throughput.
 
 ## PRINT FROM
 
-`PRINT FROM identity` support to print the result of the stream or view or table without define print-sink table.
+`PRINT FROM identity [transforms]` prints records from an existing stream, table,
+or view using Flink's built-in `print` connector. It is useful for debugging and
+inspecting results without creating a sink table.
 
 ```sql
 CREATE TABLE source (
@@ -163,6 +167,47 @@ CREATE TABLE source (
 
 PRINT FROM source;
 ```
+
+Transforms can be applied before printing. For example, using `stream_source`
+from the examples above:
+
+```sql
+PRINT FROM stream_source
+MAP WITH (
+    'identity' = 'score_double'
+);
+```
+
+Records are written to the standard output of the sink tasks. In a deployed
+Flink cluster, check the corresponding TaskManager standard output rather than
+the SQL client's console.
+
+## BLACKHOLE FROM
+
+`BLACKHOLE FROM identity [transforms]` consumes records from an existing stream,
+table, or view and discards the final results using Flink's built-in `blackhole`
+connector. No sink table needs to be created.
+
+```sql
+BLACKHOLE FROM source;
+
+-- Apply transforms before discarding, using stream_source from the examples above.
+BLACKHOLE FROM stream_source
+MAP WITH (
+    'identity' = 'score_double'
+);
+```
+
+The source and upstream transforms still run normally. The blackhole sink does
+not print or persist records; it only discards them. This is useful for testing
+or benchmarking a pipeline without writing its results to an external system.
+It does not suppress logging or other side effects in upstream transforms.
+
+Both `PRINT FROM` and `BLACKHOLE FROM` are case-insensitive and support the same
+transform chains as `CREATE STREAM`. They register sink operations in the
+`StatementSet`; they do not create a named stream or view. When using
+`PlusSqlTableEnvironment.executeSql`, execute the `StatementSet` after registering
+the statements to start the job.
 
 ## Transforms
 

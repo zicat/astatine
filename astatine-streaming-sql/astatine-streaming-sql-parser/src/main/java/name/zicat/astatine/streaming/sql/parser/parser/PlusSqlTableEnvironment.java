@@ -129,6 +129,10 @@ public class PlusSqlTableEnvironment {
       final var print = TableDescriptor.forConnector("print").build();
       statementSet.add(tEnv.fromDataStream(stream).insertInto(print));
       return true;
+    } else if (operationType == StreamType.BLACKHOLE_FROM) {
+      final var blackhole = TableDescriptor.forConnector("blackhole").build();
+      statementSet.add(tEnv.fromDataStream(stream).insertInto(blackhole));
+      return true;
     } else if (operationType == StreamType.CREATE_VIEW) {
       final boolean skipInputConversion =
           Configuration.fromMap(streamOperation.nameProperties())

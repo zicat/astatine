@@ -29,6 +29,59 @@ import org.junit.Test;
 public class PlusSqlParserTest {
 
   @Test
+  public void testBlackholeFromParse() {
+    final var parser = new PlusSqlParser();
+    for (var sql : new String[] {"BLACKHOLE FROM t1", "blackhole from t1"}) {
+      final var operation = parser.parse(sql);
+      Assert.assertEquals(StreamType.BLACKHOLE_FROM, operation.streamType());
+      Assert.assertNull(operation.name());
+      Assert.assertEquals("t1", operation.source());
+      Assert.assertTrue(operation.streamOperatorOperations().isEmpty());
+    }
+  }
+
+  @Test
+  public void testBlackholeFromWithOperatorsParse() {
+    final var operation =
+        new PlusSqlParser()
+            .parse(
+                """
+                BLACKHOLE FROM catalog1.db1.t1
+                MAP WITH ('identity' = 'row_2_name_score')
+                UNION t2
+                """);
+    Assert.assertEquals(StreamType.BLACKHOLE_FROM, operation.streamType());
+    Assert.assertNull(operation.name());
+    Assert.assertEquals("catalog1.db1.t1", operation.source());
+    Assert.assertEquals(2, operation.streamOperatorOperations().size());
+    Assert.assertEquals("MAP", operation.streamOperatorOperations().get(0).type());
+    Assert.assertEquals(
+        "row_2_name_score",
+        operation.streamOperatorOperations().get(0).properties().get("identity"));
+    Assert.assertEquals("UNION", operation.streamOperatorOperations().get(1).type());
+    Assert.assertEquals("t2", operation.streamOperatorOperations().get(1).source());
+  }
+
+  @Test
+  public void testBlackholeIdentifierParse() {
+    final var operation = new PlusSqlParser().parse("CREATE STREAM blackhole FROM t1");
+    Assert.assertEquals(StreamType.CREATE_STREAM, operation.streamType());
+    Assert.assertEquals("blackhole", operation.name());
+  }
+
+  @Test
+  public void testPrintFromParse() {
+    final var parser = new PlusSqlParser();
+    for (var sql : new String[] {"PRINT FROM t1", "print from t1"}) {
+      final var operation = parser.parse(sql);
+      Assert.assertEquals(StreamType.PRINT_FROM, operation.streamType());
+      Assert.assertNull(operation.name());
+      Assert.assertEquals("t1", operation.source());
+      Assert.assertTrue(operation.streamOperatorOperations().isEmpty());
+    }
+  }
+
+  @Test
   public void testCreateStreamParse() {
     final var sqlText =
         """
